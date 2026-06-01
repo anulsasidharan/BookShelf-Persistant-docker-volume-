@@ -1,0 +1,45 @@
+version: '3.8'
+
+# ============================================================
+#  BookShelf Demo — WITHOUT Volume (Data Loss Demo)
+#  All data is lost when containers are removed ❌
+# ============================================================
+
+services:
+  app:
+    build: ./app
+    container_name: bookshelf_app_novol
+    ports:
+      - "3000:3000"
+    environment:
+      - DB_HOST=postgres
+      - DB_NAME=booksdb
+      - DB_USER=admin
+      - DB_PASSWORD=secret123
+      - VOLUME_MODE=NO_VOLUME
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - bookshelf_net_novol
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: bookshelf_postgres_novol
+    environment:
+      - POSTGRES_DB=booksdb
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=secret123
+    # ❌ No volumes defined — data lives only in container layer
+    networks:
+      - bookshelf_net_novol
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d booksdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+# ❌ No volumes block — nothing persists
+networks:
+  bookshelf_net_novol:
+    driver: bridge

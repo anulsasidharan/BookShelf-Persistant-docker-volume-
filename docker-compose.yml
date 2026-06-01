@@ -1,0 +1,73 @@
+version: '3.8'
+
+# ============================================================
+#  BookShelf Demo — WITH Persistent Volume
+#  Data survives container deletion ✅
+# ============================================================
+
+services:
+  app:
+    build: ./app
+    container_name: bookshelf_app
+    ports:
+      - "3000:3000"
+    environment:
+      - DB_HOST=postgres
+      - DB_NAME=booksdb
+      - DB_USER=admin
+      - DB_PASSWORD=secret123
+      - VOLUME_MODE=WITH_VOLUME
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - bookshelf_net
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: bookshelf_postgres
+    environment:
+      - POSTGRES_DB=booksdb
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=secret123
+    volumes:
+      # 🔑 Named volume — data persists after container deletion
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - bookshelf_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d booksdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # pgAdmin — visual DB inspector (optional, great for video demo)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: bookshelf_pgadmin
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=demo@orionvexa.ca
+      - PGADMIN_DEFAULT_PASSWORD=admin123
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+    networks:
+      - bookshelf_net
+    restart: unless-stopped
+
+# ============================================================
+#  Named Volume Declaration
+#  Docker manages this — stored at /var/lib/docker/volumes/
+# ============================================================
+volumes:
+  postgres_data:
+    name: bookshelf_postgres_data
+    driver: local
+
+networks:
+  bookshelf_net:
+    driver: bridge
